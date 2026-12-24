@@ -1,0 +1,25 @@
+{
+  "name": "mesina-desktop",
+  "version": "1.6.3",
+  "private": true,
+  "description": "Mesina Desktop with automatic shortcut health monitoring, floating windows, Zitadel SSO, and per-user layouts",
+  "main": "server/index.js",
+  "scripts": {
+    "start": "node server/index.js",
+    "check": "node --check server/index.js && node --check public/app.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "connect-pg-simple": "^10.0.0",
+    "express": "^4.21.2",
+    "express-session": "^1.18.1",
+    "helmet": "^8.0.0",
+    "multer": "^1.4.5-lts.1",
+    "openid-client": "^5.7.1",
+    "pg": "^8.13.1"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

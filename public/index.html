@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#101323">
+  <title>Mesina Desktop v1.6.3</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div id="login" class="login-screen hidden">
+    <div class="login-card">
+      <div class="brand-mark">M</div>
+      <h1>Mesina Desktop</h1>
+      <p>Your self-hosted digital workspace</p>
+      <form id="loginForm">
+        <label>Email<input name="email" type="email" required autocomplete="username"></label>
+        <label>Password<input name="password" type="password" required autocomplete="current-password"></label>
+        <button class="primary wide">Sign in</button>
+      </form>
+      <button id="oidcLogin" class="secondary wide hidden">Continue with Zitadel / SSO</button>
+      <div id="loginError" class="error"></div>
+    </div>
+  </div>
+
+  <div id="desktop" class="desktop hidden">
+    <header class="topbar">
+      <div class="top-left">
+        <div class="mini-brand">M</div>
+        <strong>Mesina Desktop</strong>
+        <span class="top-separator">/</span>
+        <span id="workspaceName">Personal workspace</span>
+      </div>
+      <div class="top-right">
+        <button class="top-action" id="searchBtn" title="Search (Ctrl+K)">⌕ <span>Search</span></button>
+        <span class="online-dot"></span>
+        <span id="userName">User</span>
+        <button id="userMenu" class="avatar">U</button>
+      </div>
+    </header>
+
+    <main id="workarea">
+      <div class="desktop-heading">
+        <div>
+          <div class="eyebrow">YOUR WORKSPACE</div>
+          <h1 id="greeting">Good morning</h1>
+          <p>Everything you need, one desktop away.</p>
+        </div>
+        <div class="desktop-actions">
+          <button id="addAppBtn" class="primary">＋ Add Personal Shortcut</button>
+          <button id="customizeBtn" class="secondary">⚙ Customize</button>
+        </div>
+      </div>
+
+      <!-- Multi-City Weather Section -->
+      <section class="section-container weather-section">
+        <div class="section-header weather-header">
+          <div>
+            <h2>Weather Radar <span class="badge weather-badge">Multi-City</span></h2>
+            <p class="section-desc">Track conditions across your localized network and global cities.</p>
+          </div>
+          <button id="addCityBtn" class="secondary tiny-btn">+ Add City</button>
+        </div>
+        <div id="multiCityWeatherGrid" class="multi-weather-grid"></div>
+      </section>
+      <!-- Global Shortcuts Section -->
+      <section class="section-container" style="margin-top: 24px;">
+        <div class="section-header">
+          <h2>Global Shortcuts <span class="badge admin-badge">Admin Managed</span></h2>
+          <p class="section-desc">Shortcuts available for all users across the workspace.</p>
+        </div>
+        <div id="globalIcons" class="desktop-icons" aria-label="Global Shortcuts"></div>
+      </section>
+
+      <!-- Personal Shortcuts Section -->
+      <section class="section-container" style="margin-top: 24px;">
+        <div class="section-header">
+          <h2>Personal Shortcuts</h2>
+          <p class="section-desc">Your private application shortcuts. Changes only apply to your desktop.</p>
+        </div>
+        <div id="personalIcons" class="desktop-icons" aria-label="Personal Shortcuts"></div>
+      </section>
+    </main>
+
+    <footer class="dock-wrap">
+      <div class="dock" id="dock">
+        <button class="dock-item" data-action="home" title="Desktop"><span>⌂</span></button>
+        <button class="dock-item" data-action="search" title="Search"><span>⌕</span></button>
+        <button class="dock-item" data-action="icons" title="Icon library"><span>▦</span></button>
+        <i class="dock-divider"></i>
+        <button class="dock-item" data-app="settings" title="Settings"><span>⚙️</span></button>
+      </div>
+      <div class="dock-clock" id="dockClock"></div>
+    </footer>
+
+    <div id="windowLayer"></div>
+    <div id="contextMenu" class="context-menu hidden"></div>
+  </div>
+
+  <div id="modalRoot"></div>
+  <div id="toast" class="toast"></div>
+  <script src="/app.js"></script>
+</body>
+</html>

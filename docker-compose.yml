@@ -1,0 +1,56 @@
+services:
+  mesina-desktop-db:
+    image: postgres:16-alpine
+    container_name: mesina_desktop_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-mesina_desktop}
+      POSTGRES_USER: ${POSTGRES_USER:-mesina_desktop}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - mesina_desktop_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-mesina_desktop} -d ${POSTGRES_DB:-mesina_desktop}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [mesina-desktop]
+
+  mesina-desktop:
+    build: .
+    container_name: mesina_desktop
+    restart: unless-stopped
+    depends_on:
+      mesina-desktop-db:
+        condition: service_healthy
+    environment:
+      PORT: 3000
+      DATABASE_URL: postgres://${POSTGRES_USER:-mesina_desktop}:${POSTGRES_PASSWORD}@mesina-desktop-db:5432/${POSTGRES_DB:-mesina_desktop}
+      SESSION_SECRET: ${SESSION_SECRET:?Set SESSION_SECRET in .env}
+      APP_URL: ${APP_URL:-http://localhost:3000}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@localhost}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      OIDC_ISSUER: ${OIDC_ISSUER:-}
+      OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
+      OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-}
+      OIDC_REDIRECT_URI: ${OIDC_REDIRECT_URI:-}
+      OIDC_SCOPES: ${OIDC_SCOPES:-openid profile email}
+      TRUST_PROXY: ${TRUST_PROXY:-false}
+      HEALTH_CHECK_TIMEOUT_MS: ${HEALTH_CHECK_TIMEOUT_MS:-8000}
+    ports:
+      - "${PORT:-3000}:3000"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    volumes:
+      - ./uploads:/app/uploads
+    networks: [mesina-desktop]
+
+volumes:
+  mesina_desktop_pgdata:
+networks:
+  mesina-desktop:
+    driver: bridge
