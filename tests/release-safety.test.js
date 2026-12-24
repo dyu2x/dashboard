@@ -7,8 +7,8 @@ const read = p => fs.readFileSync(path.join(root,p),'utf8');
 
 test('release version is consistent', () => {
   const pkg = JSON.parse(read('package.json'));
-  assert.equal(pkg.version, '1.6.3');
-  assert.match(read('public/index.html'), /Mesina Desktop v1\.6\.3/);
+  assert.equal(pkg.version, '1.6.4');
+  assert.match(read('public/index.html'), /Mesina Desktop v1\.6\.4/);
 });
 
 test('no insecure session/admin secret fallbacks remain', () => {
@@ -53,4 +53,23 @@ test('service health is rendered as per-icon indicators, not a separate dashboar
   assert.match(css, /app-health-dot\.online/);
   assert.match(css, /app-health-dot\.offline/);
   assert.match(css, /app-health-dot\.degraded/);
+});
+
+
+test('v1.6.4 fixes proxy-aware origin checks and session cookies', () => {
+  const server = read('server/index.js');
+  assert.match(server, /requestHost = String\(req\.get\('host'\)/);
+  assert.match(server, /requestProtocol = String\(req\.protocol/);
+  assert.match(server, /secure: 'auto'/);
+  assert.doesNotMatch(server, /new URL\(appUrl\)\.origin/);
+});
+
+test('v1.6.4 exposes admin global shortcut creation and working search controls', () => {
+  const html = read('public/index.html');
+  const app = read('public/app.js');
+  assert.match(html, /id="addGlobalAppBtn"/);
+  assert.doesNotMatch(html, /<footer class="dock-wrap">/);
+  assert.match(app, /addGlobalAppBtn.*appModal\(null,'global'\)/);
+  assert.match(app, /searchBtn.*searchModal\(\)/);
+  assert.match(app, /e\.key\.toLowerCase\(\)==='k'/);
 });

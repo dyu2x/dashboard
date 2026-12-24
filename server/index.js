@@ -29,10 +29,20 @@ app.use(helmet({
   } }, crossOriginEmbedderPolicy: false
 }));
 app.use(express.json({ limit: '2mb' }));
+// Same-origin CSRF guard. Compare against the origin actually used by the
+// browser, not APP_URL (which may be an internal Docker URL behind a proxy).
+// With TRUST_PROXY enabled, Express resolves protocol from X-Forwarded-Proto.
 app.use((req, res, next) => {
-  if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method) && req.headers.origin) {
-    try { if (new URL(req.headers.origin).origin !== new URL(appUrl).origin) return res.status(403).json({ error: 'Cross-origin request rejected' }); }
-    catch { return res.status(403).json({ error: 'Invalid request origin' }); }
+  if (!['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method) || !req.headers.origin) return next();
+  try {
+    const origin = new URL(req.headers.origin);
+    const requestHost = String(req.get('host') || '').toLowerCase();
+    const requestProtocol = String(req.protocol || 'http').toLowerCase();
+    if (!requestHost || origin.host.toLowerCase() !== requestHost || origin.protocol !== `${requestProtocol}:`) {
+      return res.status(403).json({ error: 'Cross-origin request rejected' });
+    }
+  } catch {
+    return res.status(403).json({ error: 'Invalid request origin' });
   }
   next();
 });
@@ -40,7 +50,7 @@ app.use(session({
   name: 'mesina.desktop.sid',
   store: new PgSession({ pool, tableName: 'user_sessions', createTableIfMissing: true }),
   secret: sessionSecret, resave: false, saveUninitialized: false, rolling: true,
-  cookie: { httpOnly: true, sameSite: 'lax', secure: appUrl.startsWith('https://'), maxAge: 5 * 60 * 60 * 1000 }
+  cookie: { httpOnly: true, sameSite: 'lax', secure: 'auto', maxAge: 5 * 60 * 60 * 1000 }
 }));
 app.use('/uploads', express.static(path.join(__dirname, '..', 'uploads'), { fallthrough: false, maxAge: '1d' }));
 app.use(express.static(path.join(__dirname, '..', 'public')));

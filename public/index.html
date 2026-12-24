@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#101323">
-  <title>Mesina Desktop v1.6.3</title>
+  <title>Mesina Desktop v1.6.4</title>
   <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
@@ -48,6 +48,7 @@
         </div>
         <div class="desktop-actions">
           <button id="addAppBtn" class="primary">＋ Add Personal Shortcut</button>
+          <button id="addGlobalAppBtn" class="secondary hidden">＋ Add Global Shortcut</button>
           <button id="customizeBtn" class="secondary">⚙ Customize</button>
         </div>
       </div>
@@ -81,17 +82,6 @@
         <div id="personalIcons" class="desktop-icons" aria-label="Personal Shortcuts"></div>
       </section>
     </main>
-
-    <footer class="dock-wrap">
-      <div class="dock" id="dock">
-        <button class="dock-item" data-action="home" title="Desktop"><span>⌂</span></button>
-        <button class="dock-item" data-action="search" title="Search"><span>⌕</span></button>
-        <button class="dock-item" data-action="icons" title="Icon library"><span>▦</span></button>
-        <i class="dock-divider"></i>
-        <button class="dock-item" data-app="settings" title="Settings"><span>⚙️</span></button>
-      </div>
-      <div class="dock-clock" id="dockClock"></div>
-    </footer>
 
     <div id="windowLayer"></div>
     <div id="contextMenu" class="context-menu hidden"></div>

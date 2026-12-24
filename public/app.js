@@ -23,6 +23,7 @@ async function boot(){
     const me=await api('/me');
     if(!me.user){showLogin(me.oidcEnabled);return}
     state.user=me.user;
+    $('#addGlobalAppBtn')?.classList.toggle('hidden', state.user.role !== 'admin');
     $('#login').classList.add('hidden');
     $('#desktop').classList.remove('hidden');
     $('#userName').textContent=state.user.name;
@@ -332,7 +333,7 @@ $('#addCityBtn')?.addEventListener('click', () => {
 function renderCityTime(card, timezone){const node=card?.querySelector('[data-city-clock]');if(!node)return;try{node.textContent=`${new Intl.DateTimeFormat([],{timeZone:timezone,weekday:'short',hour:'2-digit',minute:'2-digit',second:'2-digit'}).format(new Date())} · ${timezone}`;}catch{node.textContent='Timezone unavailable';}}
 function refreshCityClocks(){document.querySelectorAll('.weather-card').forEach(card=>{const city=state.cities.find(c=>c.name===card.dataset.city);if(city?.timezone)renderCityTime(card,city.timezone);});}
 async function persistCities(){if(!state.user)return;state.layout.cities=state.cities;try{await api('/layout',{method:'PUT',body:JSON.stringify(state.layout)});}catch(e){toast('Could not save city settings');}}
-function clock(){$('#dockClock').textContent=new Date().toLocaleString([],{weekday:'short',hour:'2-digit',minute:'2-digit'});refreshCityClocks();}
+function clock(){const node=$('#dockClock');if(node)node.textContent=new Date().toLocaleString([],{weekday:'short',hour:'2-digit',minute:'2-digit'});refreshCityClocks();}
 
 function serviceIdForApp(a){
   // The API returns one health record per visible shortcut, including both
@@ -486,6 +487,8 @@ function selectIcon(emoji) {
 }
 
 $('#addAppBtn').onclick=()=>appModal(null,'personal');
+$('#addGlobalAppBtn')?.addEventListener('click',()=>appModal(null,'global'));
+$('#searchBtn')?.addEventListener('click',()=>searchModal());
 function accountModal(){modal(`<div class="modal-head"><div><h2>Account</h2><p>Signed in as ${esc(state.user.email)} · ${esc(state.user.role)}</p></div><button class="close-btn" data-close>×</button></div><div class="account-actions"><button class="secondary" id="accountSettings">Dashboard settings</button>${state.user.role==='admin'?'<button class="secondary" id="manageUsers">Manage users</button>':''}<button class="primary" id="logoutBtn">Log out</button></div>`);$('#accountSettings').onclick=()=>settingsModal();$('#manageUsers')?.addEventListener('click',usersModal);$('#logoutBtn').onclick=async()=>{try{await api('/logout',{method:'POST'});location.reload();}catch(e){toast(e.message)}};}
 function settingsModal(){
   modal(`<div class="modal-head"><div><h2>Dashboard settings</h2><p>Your personal workspace preferences. Administrator-managed global shortcuts remain shared.</p></div><button class="close-btn" data-close>×</button></div>
@@ -498,6 +501,10 @@ function settingsModal(){
 }
 async function usersModal(){try{const users=await api('/users');modal(`<div class="modal-head"><div><h2>User management</h2><p>Create accounts and grant or remove administrator access.</p></div><button class="close-btn" data-close>×</button></div><form id="newUserForm" class="user-create"><div class="form-grid"><div class="field"><label>Name</label><input name="name" required></div><div class="field"><label>Email</label><input name="email" type="email" required></div><div class="field"><label>Temporary password</label><input name="password" type="password" minlength="8" required></div><div class="field"><label>Role</label><select name="role"><option value="user">User</option><option value="admin">Administrator</option></select></div></div><button class="primary">Create account</button></form><h3>Existing accounts</h3><div id="usersList">${users.map(u=>`<div class="admin-row"><div><strong>${esc(u.display_name)}</strong><br><span class="muted">${esc(u.email)}</span></div><div class="user-controls"><select data-role="${u.id}"><option value="user" ${u.role==='user'?'selected':''}>User</option><option value="admin" ${u.role==='admin'?'selected':''}>Admin</option></select><label><input type="checkbox" data-active="${u.id}" ${u.active?'checked':''}> Active</label><button class="secondary tiny-btn" data-save-user="${u.id}">Save</button></div></div>`).join('')}</div>`);$('#newUserForm').onsubmit=async e=>{e.preventDefault();const data=Object.fromEntries(new FormData(e.target));try{await api('/users',{method:'POST',body:JSON.stringify(data)});toast('Account created');usersModal();}catch(err){toast(err.message)}};document.querySelectorAll('[data-save-user]').forEach(btn=>btn.onclick=async()=>{const id=btn.dataset.saveUser,role=document.querySelector(`[data-role="${id}"]`).value,active=document.querySelector(`[data-active="${id}"]`).checked;try{await api('/users/'+id,{method:'PUT',body:JSON.stringify({role,active})});toast('User updated');usersModal();}catch(err){toast(err.message)}});}catch(e){toast(e.message)}}
 function searchModal(){modal(`<div class="modal-head"><div><h2>Search shortcuts</h2><p>Find an application in your workspace.</p></div><button class="close-btn" data-close>×</button></div><div class="field"><input id="shortcutSearch" placeholder="Search by application name or category"></div><div id="searchResults" class="search-results"></div>`);const input=$('#shortcutSearch'),results=$('#searchResults');const draw=()=>{const q=input.value.toLowerCase(),matches=state.apps.filter(a=>(a.name+' '+a.category).toLowerCase().includes(q));results.innerHTML=matches.map(a=>`<button class="search-result" data-open-app="${a.id}">${esc(a.icon)} ${esc(a.name)} <small>${esc(a.category)}</small></button>`).join('')||'<p class="muted">No matching shortcuts.</p>';results.querySelectorAll('[data-open-app]').forEach(b=>b.onclick=()=>{const a=state.apps.find(x=>String(x.id)===b.dataset.openApp);closeModal();if(a)openApp(a);});};input.addEventListener('input',draw);draw();input.focus();}
-document.querySelectorAll('#dock [data-action]').forEach(btn=>btn.addEventListener('click',()=>{const action=btn.dataset.action;if(action==='home'){closeModal();document.querySelectorAll('.app-window').forEach(w=>w.remove());$('#workarea').scrollTo({top:0,behavior:'smooth'});}if(action==='search')searchModal();if(action==='icons')appModal(null,'personal');}));
-$('#dock [data-app="settings"]').addEventListener('click',accountModal);$('#userMenu').addEventListener('click',accountModal);
+document.addEventListener('keydown',e=>{
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase()==='k') {
+    e.preventDefault();
+    if (state.user) searchModal();
+  }
+});
 boot();

@@ -1,4 +1,4 @@
-# Mesina Desktop v1.6.3
+# Mesina Desktop v1.6.4
 
 Mesina Desktop is a self-hosted hybrid workspace: a desktop-style application launcher with floating windows, personal layouts, multi-city weather, Zitadel/OIDC sign-in, administrator-managed global shortcuts, personal shortcuts, and service-health cards for Mesina CRM and Mesina Unified Support.
 
@@ -97,7 +97,7 @@ The migration is additive and does not remove existing data. To roll back the ap
 - The application should be exposed through HTTPS, preferably behind your existing trusted reverse proxy or tunnel.
 
 
-## Automatic shortcut health indicators (v1.6.3)
+## Automatic shortcut health indicators (v1.6.4)
 
 Every visible global shortcut and every personal shortcut belonging to the signed-in user is monitored automatically. The server derives `https://shortcut-host/api/health` from the shortcut URL. An optional shortcut-specific Health URL overrides this convention for applications that use a different health path.
 

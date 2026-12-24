@@ -46,3 +46,10 @@
 - Global and personal shortcuts now receive independent indicators.
 - Derives `/api/health` from each shortcut origin; optional per-shortcut health URL override remains supported.
 - Removed per-service health URL/token variables from the Compose environment.
+
+## 1.6.4
+- Fixed same-origin request validation behind reverse proxies by validating the browser Origin against the incoming host/protocol rather than a potentially internal APP_URL.
+- Set session cookie security to automatic so HTTPS-terminated reverse-proxy deployments retain OIDC session cookies.
+- Removed the bottom-center desktop dock shortcuts.
+- Wired the header Search button and Ctrl/Cmd+K shortcut to shortcut search.
+- Added an administrator-only Add Global Shortcut button.
