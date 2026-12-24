@@ -1,8 +1,8 @@
 {
   "name": "mesina-desktop",
-  "version": "1.6.4",
+  "version": "1.6.9",
   "private": true,
-  "description": "Mesina Desktop with automatic shortcut health monitoring, floating windows, Zitadel SSO, and per-user layouts",
+  "description": "Mesina Desktop with direct new-window shortcut launching",
   "main": "server/index.js",
   "scripts": {
     "start": "node server/index.js",

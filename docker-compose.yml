@@ -20,6 +20,8 @@ services:
     build: .
     container_name: mesina_desktop
     restart: unless-stopped
+    dns:
+      - ${ADGUARD_DNS_IP:-192.168.1.2}
     depends_on:
       mesina-desktop-db:
         condition: service_healthy
@@ -37,6 +39,8 @@ services:
       OIDC_SCOPES: ${OIDC_SCOPES:-openid profile email}
       TRUST_PROXY: ${TRUST_PROXY:-false}
       HEALTH_CHECK_TIMEOUT_MS: ${HEALTH_CHECK_TIMEOUT_MS:-8000}
+      GATEWAY_ALLOWED_HOSTS: ${GATEWAY_ALLOWED_HOSTS:-crm.mesina.farm,support.mesina.farm}
+      ADGUARD_DNS_IP: ${ADGUARD_DNS_IP:-192.168.1.2}
     ports:
       - "${PORT:-3000}:3000"
     healthcheck:

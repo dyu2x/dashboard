@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#101323">
-  <title>Mesina Desktop v1.6.4</title>
+  <title>Mesina Desktop v1.6.9</title>
   <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
@@ -48,7 +48,6 @@
         </div>
         <div class="desktop-actions">
           <button id="addAppBtn" class="primary">＋ Add Personal Shortcut</button>
-          <button id="addGlobalAppBtn" class="secondary hidden">＋ Add Global Shortcut</button>
           <button id="customizeBtn" class="secondary">⚙ Customize</button>
         </div>
       </div>
@@ -67,8 +66,8 @@
       <!-- Global Shortcuts Section -->
       <section class="section-container" style="margin-top: 24px;">
         <div class="section-header">
-          <h2>Global Shortcuts <span class="badge admin-badge">Admin Managed</span></h2>
-          <p class="section-desc">Shortcuts available for all users across the workspace.</p>
+          <div><h2>Global Shortcuts <span class="badge admin-badge">Admin Managed</span></h2><p class="section-desc">Shortcuts available for all users across the workspace.</p></div>
+          <button id="addGlobalAppBtn" class="secondary tiny-btn hidden" type="button">＋ Add Global Shortcut</button>
         </div>
         <div id="globalIcons" class="desktop-icons" aria-label="Global Shortcuts"></div>
       </section>
@@ -83,7 +82,6 @@
       </section>
     </main>
 
-    <div id="windowLayer"></div>
     <div id="contextMenu" class="context-menu hidden"></div>
   </div>
 

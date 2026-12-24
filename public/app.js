@@ -14,7 +14,7 @@ const state={
   lastActivity:Date.now()
 };
 
-const api=async(url,opts={})=>{const r=await fetch('/api'+url,{headers:{'Content-Type':'application/json',...(opts.headers||{})},...opts});if(!r.ok){let d={};try{d=await r.json()}catch{}throw new Error(d.error||`Request failed (${r.status})`)}return r.status===204?null:r.json()};
+const api=async(url,opts={})=>{const r=await fetch('/api'+url,{credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json',...(opts.headers||{})},...opts});if(!r.ok){let d={};try{d=await r.json()}catch{}throw new Error(d.error||`Request failed (${r.status})`)}return r.status===204?null:r.json()};
 function toast(s){const t=$('#toast');t.textContent=s;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2200)}
 function esc(s=''){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 
@@ -23,7 +23,7 @@ async function boot(){
     const me=await api('/me');
     if(!me.user){showLogin(me.oidcEnabled);return}
     state.user=me.user;
-    $('#addGlobalAppBtn')?.classList.toggle('hidden', state.user.role !== 'admin');
+    $('#addGlobalAppBtn')?.classList.toggle('hidden', state.user.role!=='admin');
     $('#login').classList.add('hidden');
     $('#desktop').classList.remove('hidden');
     $('#userName').textContent=state.user.name;
@@ -113,14 +113,13 @@ function createIconElement(a, i){
   el.dataset.id=a.id;
   const pos=state.layout.positions?.[a.id];
   if(pos){el.style.order=pos.order??i}
-  const serviceId=serviceIdForApp(a);
-  const service=serviceId?state.serviceHealth[serviceId]:null;
-  const serviceStatus=service?.status||'unconfigured';
-  const serviceLabel=service?({online:'Online',offline:'Offline',degraded:'Degraded',unconfigured:'Not configured'}[service.status]||'Unknown'):'Health monitoring not mapped';
+  const service=state.serviceHealth[String(a.id)]||null;
+  const serviceStatus=service?.status||'checking';
+  const serviceLabel=service?({online:'Online',offline:'Offline',degraded:'Offline — application unhealthy',unknown:'DNS/status unavailable'}[service.status]||'Checking'):'Checking availability';
   const serviceDetail=service?.detail?` · ${service.detail}`:'';
-  el.dataset.serviceId=serviceId||'';
-  el.innerHTML=`<div class="icon-3d ${esc(state.layout.iconStyle||a.icon_style||'clay')}" style="--icon-color:${esc(a.color||'#7186ff')}">${a.icon?.startsWith('/uploads/')?`<img src="${esc(a.icon)}" style="width:42px;height:42px;object-fit:contain">`:esc(a.icon||'🖥️')}<i class="app-health-dot ${esc(serviceStatus)}" role="img" aria-label="${esc(serviceLabel)}" title="${esc(serviceLabel+serviceDetail)}"></i></div><div class="icon-label">${esc(a.name)}</div>`;
-  el.addEventListener('dblclick',()=>openApp(a));
+  el.innerHTML=`<div class="icon-3d ${esc(state.layout.iconStyle||a.icon_style||'clay')}" style="--icon-color:${esc(a.color||'#7186ff')}">${a.icon?.startsWith('/uploads/')?`<img src="${esc(a.icon)}" style="width:42px;height:42px;object-fit:contain">`:esc(a.icon||'🖥️')}<span class="app-health-dot ${serviceStatus==='online'?'is-online':serviceStatus==='offline'||serviceStatus==='degraded'?'is-offline':'is-unknown'}" aria-label="${esc(serviceLabel)}"></span>${serviceStatus==='offline'||serviceStatus==='degraded'?'<span class="app-offline-stamp" aria-label="Offline">OFFLINE</span>':''}</div><div class="icon-label">${esc(a.name)}</div>`;
+  el.title=serviceLabel+serviceDetail;
+  el.addEventListener('click',()=>openApp(a));
   el.addEventListener('dragstart',e=>{e.dataTransfer.setData('text/plain',String(a.id));e.dataTransfer.effectAllowed='move';el.classList.add('dragging');});
   el.addEventListener('dragend',()=>el.classList.remove('dragging'));
   el.addEventListener('dragover',e=>{e.preventDefault();e.dataTransfer.dropEffect='move';});
@@ -333,62 +332,40 @@ $('#addCityBtn')?.addEventListener('click', () => {
 function renderCityTime(card, timezone){const node=card?.querySelector('[data-city-clock]');if(!node)return;try{node.textContent=`${new Intl.DateTimeFormat([],{timeZone:timezone,weekday:'short',hour:'2-digit',minute:'2-digit',second:'2-digit'}).format(new Date())} · ${timezone}`;}catch{node.textContent='Timezone unavailable';}}
 function refreshCityClocks(){document.querySelectorAll('.weather-card').forEach(card=>{const city=state.cities.find(c=>c.name===card.dataset.city);if(city?.timezone)renderCityTime(card,city.timezone);});}
 async function persistCities(){if(!state.user)return;state.layout.cities=state.cities;try{await api('/layout',{method:'PUT',body:JSON.stringify(state.layout)});}catch(e){toast('Could not save city settings');}}
-function clock(){const node=$('#dockClock');if(node)node.textContent=new Date().toLocaleString([],{weekday:'short',hour:'2-digit',minute:'2-digit'});refreshCityClocks();}
-
-function serviceIdForApp(a){
-  // The API returns one health record per visible shortcut, including both
-  // administrator-managed global shortcuts and the current user's shortcuts.
-  return a?.id!=null ? `app:${a.id}` : null;
-}
+function clock(){refreshCityClocks();}
 
 function repaintServiceIndicators(){
   document.querySelectorAll('.desktop-icon').forEach(el=>{
     const a=state.apps.find(item=>String(item.id)===String(el.dataset.id));
     if(!a)return;
-    const serviceId=serviceIdForApp(a);
-    const service=serviceId?state.serviceHealth[serviceId]:null;
-    const dot=el.querySelector('.app-health-dot');
-    if(!dot)return;
-    const status=service?.status||'unconfigured';
-    const label=service?({online:'Online',offline:'Offline',degraded:'Degraded',unconfigured:'Not configured'}[status]||'Unknown'):'Health monitoring not mapped';
-    dot.className=`app-health-dot ${status}`;
-    dot.setAttribute('aria-label',label);
-    dot.title=label+(service?.detail?` · ${service.detail}`:'');
+    const service=state.serviceHealth[String(a.id)];
+    const status=service?.status||'checking';
+    const icon=el.querySelector('.icon-3d');
+    if(!icon)return;
+    icon.querySelector('.app-offline-stamp')?.remove();
+    const dot=icon.querySelector('.app-health-dot');
+    if(dot){dot.className=`app-health-dot ${status==='online'?'is-online':status==='offline'||status==='degraded'?'is-offline':'is-unknown'}`;dot.setAttribute('aria-label',status==='online'?'Online':status==='offline'||status==='degraded'?'Offline':'Not configured or checking');}
+    if(status==='offline'||status==='degraded'){
+      const stamp=document.createElement('span');stamp.className='app-offline-stamp';stamp.textContent='OFFLINE';stamp.setAttribute('aria-label','Offline');icon.appendChild(stamp);
+    }
+    el.title=(service?({online:'Online',offline:'Offline',degraded:'Offline — application unhealthy',unknown:'DNS/status unavailable'}[status]||'Checking'):'Checking availability')+(service?.detail?` · ${service.detail}`:'');
   });
 }
 
 async function loadServiceHealth(){
   if(!state.user) return;
   try{
-    const data=await api('/monitor/services');
-    state.serviceHealth=Object.fromEntries((data.services||[]).map(s=>[s.id,s]));
+    const data=await api('/monitor/apps');
+    state.serviceHealth=Object.fromEntries((data.services||[]).map(s=>[String(s.id),s]));
     repaintServiceIndicators();
-  }catch(e){
-    // Preserve last known readings on transient dashboard/API errors.
-  }
+  }catch(e){ /* Keep the last known status during temporary dashboard API failures. */ }
 }
 
 function openApp(a){
-  if(state.layout.openModeDefault==='tab'){window.open(a.url,'_blank','noopener,noreferrer');return}
-  const layer=$('#windowLayer');
-  const w=document.createElement('div');
-  w.className='app-window';
-  w.style.zIndex=++state.z;
-  w.innerHTML=`<div class="window-titlebar"><div class="window-title"><span>${esc(a.icon||'🖥️')}</span>${esc(a.name)}</div><div class="window-controls"><button type="button" data-newtab title="Open in new tab">↗</button><button type="button" data-minimize title="Minimize">−</button><button type="button" data-maximize title="Maximize">□</button><button type="button" data-close title="Close">×</button></div></div><div class="window-body"><iframe src="${esc(a.url)}" title="${esc(a.name)}" loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe></div>`;
-  layer.appendChild(w);
-  const titlebar=w.querySelector('.window-titlebar');
-  w.addEventListener('pointerdown',()=>{w.style.zIndex=++state.z;});
-  w.querySelector('[data-close]').onclick=()=>w.remove();
-  w.querySelector('[data-newtab]').onclick=()=>window.open(a.url,'_blank','noopener,noreferrer');
-  w.querySelector('[data-minimize]').onclick=()=>w.classList.toggle('window-minimized');
-  w.querySelector('[data-maximize]').onclick=()=>w.classList.toggle('window-maximized');
-  titlebar.addEventListener('pointerdown',e=>{
-    if(e.target.closest('button') || w.classList.contains('window-maximized')) return;
-    const rect=w.getBoundingClientRect(), startX=e.clientX, startY=e.clientY;
-    const move=ev=>{w.style.left=`${Math.max(0,Math.min(innerWidth-w.offsetWidth,rect.left+ev.clientX-startX))}px`;w.style.top=`${Math.max(56,Math.min(innerHeight-80,rect.top+ev.clientY-startY))}px`;w.style.transform='none';};
-    const stop=()=>{window.removeEventListener('pointermove',move);window.removeEventListener('pointerup',stop);};
-    window.addEventListener('pointermove',move);window.addEventListener('pointerup',stop,{once:true});
-  });
+  // Called directly from a user gesture so browsers allow the new window.
+  // Open the shortcut's configured destination; do not route through an iframe/gateway.
+  const opened=window.open(a.url,'_blank','noopener,noreferrer');
+  if(!opened) toast('Your browser blocked the new window. Allow pop-ups for this dashboard and try again.');
 }
 
 function context(x,y,a){
@@ -411,6 +388,7 @@ function closeModal(){$('#modalRoot').innerHTML=''}
 
 function appModal(existing=null,scope='personal'){
   const targetScope=existing?(existing.is_global?'global':'personal'):scope;
+  state.selectedIcon=existing?.icon||'🖥️';
   modal(`
     <div class="modal-head">
       <div><h2>${existing?'Edit shortcut':'Add application shortcut'}</h2><p>${targetScope==='global'?'Global shortcuts are shared across all users.':'Personal shortcuts are visible only on your dashboard.'}</p></div>
@@ -424,9 +402,9 @@ function appModal(existing=null,scope='personal'){
         <div class="field" style="grid-column:1/-1">
           <label>Choose Icon</label>
           <div style="display:flex;gap:8px">
-            <button type="button" class="secondary" id="openIconPicker">Select from Library (${esc(state.selectedIcon)})</button>
+            <button type="button" class="secondary" id="openIconPicker">Choose icon (${esc(existing?.icon||state.selectedIcon)})</button>
             <input name="icon" id="iconInput" value="${esc(existing?.icon||state.selectedIcon)}" style="width:80px;text-align:center">
-          </div>
+          </div><div id="iconPickerInline" class="icon-picker hidden" aria-label="Choose shortcut icon"></div><div id="iconPickerActions" class="icon-picker-actions hidden"><span>Icon selected</span><button type="button" class="primary tiny-btn" id="iconPickerDone">OK</button></div><div style="font-size:10px;color:#9ca8c4;margin-top:5px">Select an icon, then press OK to confirm.</div>
         </div>
         <div class="field"><label>Color</label><input name="color" type="color" value="${esc(existing?.color||'#7186ff')}" style="height:39px;padding:4px"></div>
       </div>
@@ -437,7 +415,7 @@ function appModal(existing=null,scope='personal'){
     </form>
   `);
 
-  $('#openIconPicker').onclick = () => renderIconLibraryModal();
+  $('#openIconPicker').onclick = () => renderIconLibraryInline();
 
   $('#appForm').onsubmit=async e=>{
     e.preventDefault();
@@ -448,63 +426,45 @@ function appModal(existing=null,scope='personal'){
       if(existing){
         const a=await api('/apps/'+existing.id,{method:'PUT',body:JSON.stringify(data)});
         state.apps=state.apps.map(x=>x.id===a.id?a:x);
-        renderIcons();closeModal();toast('Shortcut updated');
+        renderIcons();loadServiceHealth();closeModal();toast('Shortcut updated');
       }else{
         const a=await api('/apps',{method:'POST',body:JSON.stringify(data)});
         state.apps.push(a);
-        renderIcons();closeModal();toast('Application added');
+        renderIcons();loadServiceHealth();closeModal();toast('Application added');
       }
     }catch(err){toast(err.message)}
   };
 }
 
-async function renderIconLibraryModal() {
+async function renderIconLibraryInline() {
   if(!state.icons.length) state.icons = await api('/icons');
-  const modalHtml = `
-    <div class="modal-head">
-      <div><h2>Colorful Icon Library</h2><p>Select document, spreadsheet, or workspace icon.</p></div>
-      <button class="close-btn" data-close>×</button>
-    </div>
-    <div class="icon-picker" id="iconModalGrid">
-      ${state.icons.map(i => `
-        <button type="button" class="icon-choice" onclick="selectIcon('${esc(i.emoji)}')">
-          <span class="icon-choice-tile" style="--icon-color:${esc(i.color)}">${esc(i.emoji)}</span>
-          <small>${esc(i.name)}</small>
-        </button>
-      `).join('')}
-    </div>
-  `;
-  modal(modalHtml);
-}
-
-function selectIcon(emoji) {
-  state.selectedIcon = emoji;
-  const inp = $('#iconInput');
-  if(inp) inp.value = emoji;
-  const btn = $('#openIconPicker');
-  if(btn) btn.textContent = `Select from Library (${emoji})`;
-  closeModal();
+  const grid=$('#iconPickerInline'); if(!grid) return;
+  grid.innerHTML=state.icons.map(i=>`<button type="button" class="icon-choice" data-icon-value="${esc(i.emoji)}" title="${esc(i.name)}"><span class="icon-choice-tile" style="--icon-color:${esc(i.color)}">${esc(i.emoji)}</span><small>${esc(i.name)}</small></button>`).join('');
+  grid.classList.toggle('hidden');
+  const actions=$('#iconPickerActions'); if(actions) actions.classList.toggle('hidden',grid.classList.contains('hidden'));
+  $('#iconPickerDone')?.addEventListener('click',()=>{grid.classList.add('hidden');actions?.classList.add('hidden');});
+  grid.querySelectorAll('[data-icon-value]').forEach(b=>b.addEventListener('click',()=>{
+    const value=b.dataset.iconValue; state.selectedIcon=value;
+    const input=$('#iconInput'); if(input) input.value=value;
+    const trigger=$('#openIconPicker'); if(trigger) trigger.textContent=`Choose icon (${value})`;
+    grid.querySelectorAll('.icon-choice').forEach(x=>x.classList.toggle('selected',x===b));
+  }));
 }
 
 $('#addAppBtn').onclick=()=>appModal(null,'personal');
-$('#addGlobalAppBtn')?.addEventListener('click',()=>appModal(null,'global'));
-$('#searchBtn')?.addEventListener('click',()=>searchModal());
-function accountModal(){modal(`<div class="modal-head"><div><h2>Account</h2><p>Signed in as ${esc(state.user.email)} · ${esc(state.user.role)}</p></div><button class="close-btn" data-close>×</button></div><div class="account-actions"><button class="secondary" id="accountSettings">Dashboard settings</button>${state.user.role==='admin'?'<button class="secondary" id="manageUsers">Manage users</button>':''}<button class="primary" id="logoutBtn">Log out</button></div>`);$('#accountSettings').onclick=()=>settingsModal();$('#manageUsers')?.addEventListener('click',usersModal);$('#logoutBtn').onclick=async()=>{try{await api('/logout',{method:'POST'});location.reload();}catch(e){toast(e.message)}};}
+$('#addGlobalAppBtn').onclick=()=>{if(state.user?.role==='admin')appModal(null,'global');};
+$('#searchBtn').onclick=searchModal;
+document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();searchModal();}if(e.key==='Escape'){$('#contextMenu').classList.add('hidden');}});
+function accountModal(){modal(`<div class="modal-head"><div><h2>Account</h2><p>Signed in as ${esc(state.user.email)} · ${esc(state.user.role)}</p></div><button class="close-btn" data-close>×</button></div><div class="account-actions"><button class="secondary" id="accountSettings">Dashboard settings</button>${state.user.role==='admin'?'<button class="secondary" id="manageUsers">Manage users</button>':''}<button class="primary" id="logoutBtn">Log out</button></div>`);$('#accountSettings').onclick=()=>settingsModal();$('#manageUsers')?.addEventListener('click',usersModal);$('#logoutBtn').onclick=async()=>{try{await api('/logout',{method:'POST'});location.replace('/');}catch(e){toast(e.message)}};}
 function settingsModal(){
   modal(`<div class="modal-head"><div><h2>Dashboard settings</h2><p>Your personal workspace preferences. Administrator-managed global shortcuts remain shared.</p></div><button class="close-btn" data-close>×</button></div>
-    <div class="field"><label>Application opening behavior</label><select id="launchBehavior"><option value="window" ${state.layout.openModeDefault!=='tab'?'selected':''}>Floating desktop windows</option><option value="tab" ${state.layout.openModeDefault==='tab'?'selected':''}>New browser tabs</option></select></div>
     <div class="field"><label>Icon appearance</label><select id="iconAppearance"><option value="clay" ${(state.layout.iconStyle||'clay')==='clay'?'selected':''}>3D Clay</option><option value="glass" ${state.layout.iconStyle==='glass'?'selected':''}>Glass</option><option value="flat" ${state.layout.iconStyle==='flat'?'selected':''}>Flat</option></select></div>
     <div class="account-actions"><button class="secondary" id="settingsAddShortcut">＋ Add personal shortcut</button><button class="primary" id="saveWorkspaceSettings">Save preferences</button><button class="secondary" id="settingsLogout">Log out</button></div>`);
   $('#settingsAddShortcut').onclick=()=>appModal(null,'personal');
-  $('#saveWorkspaceSettings').onclick=async()=>{state.layout.openModeDefault=$('#launchBehavior').value;state.layout.iconStyle=$('#iconAppearance').value;try{await api('/layout',{method:'PUT',body:JSON.stringify(state.layout)});renderIcons();closeModal();toast('Workspace preferences saved');}catch(e){toast(e.message)}};
-  $('#settingsLogout').onclick=async()=>{await api('/logout',{method:'POST'});location.reload();};
+  $('#saveWorkspaceSettings').onclick=async()=>{state.layout.openModeDefault='workspace';state.layout.iconStyle=$('#iconAppearance').value;try{await api('/layout',{method:'PUT',body:JSON.stringify(state.layout)});renderIcons();closeModal();toast('Workspace preferences saved');}catch(e){toast(e.message)}};
+  $('#settingsLogout').onclick=async()=>{try{await api('/logout',{method:'POST'});location.replace('/');}catch(e){toast(e.message)}};
 }
 async function usersModal(){try{const users=await api('/users');modal(`<div class="modal-head"><div><h2>User management</h2><p>Create accounts and grant or remove administrator access.</p></div><button class="close-btn" data-close>×</button></div><form id="newUserForm" class="user-create"><div class="form-grid"><div class="field"><label>Name</label><input name="name" required></div><div class="field"><label>Email</label><input name="email" type="email" required></div><div class="field"><label>Temporary password</label><input name="password" type="password" minlength="8" required></div><div class="field"><label>Role</label><select name="role"><option value="user">User</option><option value="admin">Administrator</option></select></div></div><button class="primary">Create account</button></form><h3>Existing accounts</h3><div id="usersList">${users.map(u=>`<div class="admin-row"><div><strong>${esc(u.display_name)}</strong><br><span class="muted">${esc(u.email)}</span></div><div class="user-controls"><select data-role="${u.id}"><option value="user" ${u.role==='user'?'selected':''}>User</option><option value="admin" ${u.role==='admin'?'selected':''}>Admin</option></select><label><input type="checkbox" data-active="${u.id}" ${u.active?'checked':''}> Active</label><button class="secondary tiny-btn" data-save-user="${u.id}">Save</button></div></div>`).join('')}</div>`);$('#newUserForm').onsubmit=async e=>{e.preventDefault();const data=Object.fromEntries(new FormData(e.target));try{await api('/users',{method:'POST',body:JSON.stringify(data)});toast('Account created');usersModal();}catch(err){toast(err.message)}};document.querySelectorAll('[data-save-user]').forEach(btn=>btn.onclick=async()=>{const id=btn.dataset.saveUser,role=document.querySelector(`[data-role="${id}"]`).value,active=document.querySelector(`[data-active="${id}"]`).checked;try{await api('/users/'+id,{method:'PUT',body:JSON.stringify({role,active})});toast('User updated');usersModal();}catch(err){toast(err.message)}});}catch(e){toast(e.message)}}
 function searchModal(){modal(`<div class="modal-head"><div><h2>Search shortcuts</h2><p>Find an application in your workspace.</p></div><button class="close-btn" data-close>×</button></div><div class="field"><input id="shortcutSearch" placeholder="Search by application name or category"></div><div id="searchResults" class="search-results"></div>`);const input=$('#shortcutSearch'),results=$('#searchResults');const draw=()=>{const q=input.value.toLowerCase(),matches=state.apps.filter(a=>(a.name+' '+a.category).toLowerCase().includes(q));results.innerHTML=matches.map(a=>`<button class="search-result" data-open-app="${a.id}">${esc(a.icon)} ${esc(a.name)} <small>${esc(a.category)}</small></button>`).join('')||'<p class="muted">No matching shortcuts.</p>';results.querySelectorAll('[data-open-app]').forEach(b=>b.onclick=()=>{const a=state.apps.find(x=>String(x.id)===b.dataset.openApp);closeModal();if(a)openApp(a);});};input.addEventListener('input',draw);draw();input.focus();}
-document.addEventListener('keydown',e=>{
-  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase()==='k') {
-    e.preventDefault();
-    if (state.user) searchModal();
-  }
-});
+$('#userMenu').addEventListener('click',accountModal);
 boot();

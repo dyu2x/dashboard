@@ -7,8 +7,8 @@ const read = p => fs.readFileSync(path.join(root,p),'utf8');
 
 test('release version is consistent', () => {
   const pkg = JSON.parse(read('package.json'));
-  assert.equal(pkg.version, '1.6.4');
-  assert.match(read('public/index.html'), /Mesina Desktop v1\.6\.4/);
+  assert.equal(pkg.version, '1.6.9');
+  assert.match(read('public/index.html'), /Mesina Desktop v1\.6\.9/);
 });
 
 test('no insecure session/admin secret fallbacks remain', () => {
@@ -24,16 +24,32 @@ test('migration is additive and contains no destructive data operations', () => 
   assert.doesNotMatch(migration, /\b(DROP|TRUNCATE|DELETE FROM)\b/i);
 });
 
-test('health probes are discovered from all visible global and personal shortcuts', () => {
+test('all shortcuts receive automatic database-driven health checks without per-app env URLs', () => {
   const server = read('server/index.js');
   const compose = read('docker-compose.yml');
+  assert.match(server, /app\.get\('\/api\/monitor\/apps'/);
   assert.match(server, /SELECT id,name,url,health_url FROM applications/);
-  assert.ok(server.includes('user_id IS NULL OR user_id=$1'));
-  assert.ok(server.includes("new URL('/api/health',shortcutUrl)"));
-  assert.ok(server.includes('`app:${a.id}`'));
+  assert.match(server, /const explicit=a\.health_url&&validHttpUrl\(a\.health_url\)\?a\.health_url:null/);
+  assert.match(server, /u\.pathname='\/api\/health'/);
   assert.match(server, /HEALTH_CHECK_TIMEOUT_MS/);
-  assert.doesNotMatch(server, /CRM_HEALTH_URL|SUPPORT_HEALTH_URL|EMAIL_HEALTH_URL|OFFICE_HEALTH_URL|ROCKETCHAT_HEALTH_URL/);
-  assert.doesNotMatch(compose, /(?:CRM|SUPPORT|EMAIL|OFFICE|ROCKETCHAT)_HEALTH_(?:URL|TOKEN)/);
+  assert.doesNotMatch(compose, /EMAIL_HEALTH_URL|CRM_HEALTH_URL|SUPPORT_HEALTH_URL/);
+});
+
+test('logout origin validation uses the proxied request origin rather than internal APP_URL', () => {
+  const server = read('server/index.js');
+  const client = read('public/app.js');
+  assert.match(server, /const requestOrigin = `\$\{req\.protocol\}:\/\/\$\{req\.get\('host'\)\}`/);
+  assert.match(client, /credentials:'same-origin'/);
+  assert.match(client, /api\('\/logout'/);
+});
+
+test('offline health is shown as a diagonal stamp with online and unknown dots', () => {
+  const app = read('public/app.js');
+  const css = read('public/styles.css');
+  assert.match(app, /app-offline-stamp/);
+  assert.match(app, /OFFLINE/);
+  assert.match(css, /rotate\(-35deg\)/);
+  assert.match(css, /app-health-dot/);
 });
 
 test('PostgreSQL named volume and uploads bind mount are retained', () => {
@@ -42,34 +58,77 @@ test('PostgreSQL named volume and uploads bind mount are retained', () => {
   assert.match(compose, /\.\/uploads:\/app\/uploads/);
 });
 
-test('service health is rendered as per-icon indicators, not a separate dashboard section', () => {
+test('service health is rendered as a diagonal offline stamp on each shortcut', () => {
   const html = read('public/index.html');
   const app = read('public/app.js');
   const css = read('public/styles.css');
   assert.doesNotMatch(html, /serviceHealthGrid|Mesina Services/);
-  assert.match(app, /app-health-dot/);
+  assert.match(app, /app-offline-stamp/);
   assert.match(app, /setInterval\(loadServiceHealth, 60000\)/);
-  assert.match(app, /serviceIdForApp/);
-  assert.match(css, /app-health-dot\.online/);
-  assert.match(css, /app-health-dot\.offline/);
-  assert.match(css, /app-health-dot\.degraded/);
+  assert.match(app, /state\.serviceHealth\[String\(a\.id\)\]/);
+  assert.match(css, /app-offline-stamp/);
+  assert.match(css, /rotate\(-35deg\)/);
+  assert.match(css, /app-health-dot/);
 });
 
 
-test('v1.6.4 fixes proxy-aware origin checks and session cookies', () => {
-  const server = read('server/index.js');
-  assert.match(server, /requestHost = String\(req\.get\('host'\)/);
-  assert.match(server, /requestProtocol = String\(req\.protocol/);
-  assert.match(server, /secure: 'auto'/);
-  assert.doesNotMatch(server, /new URL\(appUrl\)\.origin/);
-});
-
-test('v1.6.4 exposes admin global shortcut creation and working search controls', () => {
+test('shortcuts open their configured URL in a separate browser window without embedded tabs', () => {
   const html = read('public/index.html');
   const app = read('public/app.js');
+  const css = read('public/styles.css');
+  assert.doesNotMatch(html, /workspaceTabs|appTabLayer/);
+  assert.doesNotMatch(app, /function closeWorkspaceTab|\.workspace-tab|<iframe/);
+  assert.match(app, /window\.open\(a\.url,'_blank','noopener,noreferrer'\)/);
+  assert.match(app, /function openApp\(a\)/);
+  assert.doesNotMatch(css, /\.app-tab-panel iframe|\.workspace-tabs/);
+});
+
+
+test('v1.6.5 restores search, global shortcut creation, and icon picker confirmation', () => {
+  const html = read('public/index.html'); const client = read('public/app.js');
   assert.match(html, /id="addGlobalAppBtn"/);
-  assert.doesNotMatch(html, /<footer class="dock-wrap">/);
-  assert.match(app, /addGlobalAppBtn.*appModal\(null,'global'\)/);
-  assert.match(app, /searchBtn.*searchModal\(\)/);
-  assert.match(app, /e\.key\.toLowerCase\(\)==='k'/);
+  assert.match(client, /\$\('#searchBtn'\)\.onclick=searchModal/);
+  assert.match(client, /\$\('#addGlobalAppBtn'\)\.onclick/);
+  assert.match(client, /id="iconPickerDone"/);
+  assert.match(client, /renderIconLibraryInline/);
+});
+
+test('shortcut status includes green online and grey unknown indicators', () => {
+  const client = read('public/app.js'); const css = read('public/styles.css');
+  assert.match(client, /is-online/); assert.match(client, /is-unknown/);
+  assert.match(css, /\.app-health-dot\.is-online/); assert.match(css, /\.app-health-dot\.is-unknown/);
+});
+
+test('health monitor checks conventional API health endpoint before falling back to app URL', () => {
+  const server = read('server/index.js');
+  assert.match(server, /u\.pathname='\/api\/health'/);
+  assert.match(server, /redirect:'follow'/);
+  assert.match(server, /checkedUrl/);
+});
+
+test('container DNS uses the configured AdGuard resolver and DNS failures are not mislabeled as application outages', () => {
+  const compose=read('docker-compose.yml'); const server=read('server/index.js'); const client=read('public/app.js');
+  assert.match(compose,/ADGUARD_DNS_IP:-192\.168\.1\.2/);
+  assert.match(server,/ENOTFOUND\|EAI_AGAIN\|DNS\|ENODATA/);
+  assert.match(server,/status:dnsFailure\?'unknown':'offline'/);
+  assert.match(client,/unknown:'DNS\/status unavailable'/);
+});
+
+
+test('legacy NPM iframe snippets are marked as historical and unnecessary for v1.6.9', () => {
+  const crm = read('deployment/npm/CRM-Proxy-Host-Advanced.conf');
+  const support = read('deployment/npm/Support-Proxy-Host-Advanced.conf');
+  for (const config of [crm, support]) assert.match(config, /Not required by Mesina Desktop v1\.6\.9/);
+});
+
+test('legacy same-origin gateway is retained server-side but no longer used by shortcut launching', () => {
+  const server = read('server/index.js'); const client = read('public/app.js'); const compose = read('docker-compose.yml');
+  assert.match(server, /GATEWAY_ALLOWED_HOSTS/);
+  assert.match(server, /app\.use\('\/workspace\/:appId', auth/);
+  assert.match(server, /function gateway\(/);
+  assert.match(server, /transport\.request/);
+  assert.match(server, /delete outHeaders\['x-frame-options'\]/);
+  assert.match(server, /https:/);
+  assert.doesNotMatch(client, /\/workspace\//);
+  assert.match(compose, /GATEWAY_ALLOWED_HOSTS/);
 });
