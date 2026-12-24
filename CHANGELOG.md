@@ -1,6 +1,11 @@
 # Changelog
 
-## v1.6.9 – Direct New-Window Shortcut Launching
+## v1.6.10
+- Fixed application startup crash caused by the workspace route referencing the authentication middleware before its initialization.
+- Preserved direct new-window shortcut launching and existing data/deployment behavior.
+
+
+## v1.6.10 – Direct New-Window Shortcut Launching
 - Removes the integrated application tab bar and embedded workspace/iframe layer.
 - Clicking any global or personal shortcut opens its configured destination URL in a separate browser window/tab.
 - Search results and the shortcut context-menu Open action use the same direct-launch behavior.

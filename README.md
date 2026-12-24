@@ -149,7 +149,7 @@ DNS failures are shown as Unknown/grey rather than falsely labeling a reachable 
 
 Earlier releases used direct cross-origin iframes and were blocked by the CRM and Support response policies. v1.6.8 replaces that path with an authenticated same-origin gateway; the legacy NPM frame-header snippets are no longer required for the dashboard's internal tabs. NPM must continue routing the CRM and Support hostnames to their existing upstreams.
 
-## v1.6.9 direct shortcut launch
+## v1.6.10 direct shortcut launch
 
 The workspace tab bar and embedded iframe layer have been removed. Clicking a global shortcut, personal shortcut, search result, or context-menu Open action launches the shortcut's configured URL in a new browser window/tab. Browser pop-up protection may require allowing pop-ups for the dashboard domain.
 

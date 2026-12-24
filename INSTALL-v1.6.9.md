@@ -1,4 +1,4 @@
-# Mesina Desktop v1.6.9 – Upgrade Instructions
+# Mesina Desktop v1.6.10 – Upgrade Instructions
 
 This is an in-place application upgrade. It preserves the existing PostgreSQL volume and uploads directory.
 
@@ -39,6 +39,6 @@ Then sign in to `https://dash-board.mesina.farm` and open CRM and Support from t
 The gateway is authenticated and restricted to exact HTTPS hostnames. It strips upstream frame-blocking headers and rewrites common root-relative links, assets, and redirects. It does not yet transparently support all WebSocket traffic, OIDC callback patterns, service workers, or every framework's absolute URL strategy. Test both applications before relying on them for operational work. If an app needs a dedicated rewrite, retain the original shortcut URL for separate-window access while the compatibility is addressed.
 
 
-## Shortcut launch behavior (v1.6.9)
+## Shortcut launch behavior (v1.6.10)
 
 The workspace tabs and iframe embedding have been removed. Clicking a shortcut opens its saved URL in a new browser window/tab. Allow pop-ups for the dashboard domain if the browser blocks the new window. No database migration is required; preserve the existing PostgreSQL volume and uploads directory.

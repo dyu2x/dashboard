@@ -7,8 +7,8 @@ const read = p => fs.readFileSync(path.join(root,p),'utf8');
 
 test('release version is consistent', () => {
   const pkg = JSON.parse(read('package.json'));
-  assert.equal(pkg.version, '1.6.9');
-  assert.match(read('public/index.html'), /Mesina Desktop v1\.6\.9/);
+  assert.equal(pkg.version, '1.6.10');
+  assert.match(read('public/index.html'), /Mesina Desktop v1\.6\.10/);
 });
 
 test('no insecure session/admin secret fallbacks remain', () => {
@@ -115,10 +115,10 @@ test('container DNS uses the configured AdGuard resolver and DNS failures are no
 });
 
 
-test('legacy NPM iframe snippets are marked as historical and unnecessary for v1.6.9', () => {
+test('legacy NPM iframe snippets are marked as historical and unnecessary for v1.6.10', () => {
   const crm = read('deployment/npm/CRM-Proxy-Host-Advanced.conf');
   const support = read('deployment/npm/Support-Proxy-Host-Advanced.conf');
-  for (const config of [crm, support]) assert.match(config, /Not required by Mesina Desktop v1\.6\.9/);
+  for (const config of [crm, support]) assert.match(config, /Not required by Mesina Desktop v1\.6\.10/);
 });
 
 test('legacy same-origin gateway is retained server-side but no longer used by shortcut launching', () => {
@@ -131,4 +131,9 @@ test('legacy same-origin gateway is retained server-side but no longer used by s
   assert.match(server, /https:/);
   assert.doesNotMatch(client, /\/workspace\//);
   assert.match(compose, /GATEWAY_ALLOWED_HOSTS/);
+});
+
+test('authentication middleware is initialized before protected workspace routes', () => {
+  const server = read('server/index.js');
+  assert.ok(server.indexOf('const auth =') < server.indexOf("app.use('/workspace/:appId', auth"));
 });

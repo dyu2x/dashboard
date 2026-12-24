@@ -102,6 +102,9 @@ function gateway(req, res) {
   upstream.on('error',error=>{ console.error('Gateway upstream error:',error.message); if(!res.headersSent)res.status(502).send('The application gateway could not reach this destination.'); else res.destroy(error); });
   if (requestBody) upstream.end(requestBody); else if (req.readable && !req.readableEnded) req.pipe(upstream); else upstream.end();
 }
+const auth = (req,res,next) => req.session.user ? next() : res.status(401).json({error:'Authentication required'});
+const admin = (req,res,next) => req.session.user?.role === 'admin' ? next() : res.status(403).json({error:'Administrator access required'});
+
 app.use('/workspace/:appId', auth, async (req,res,next) => {
   try {
     const id = Number(req.params.appId);
@@ -134,8 +137,6 @@ function loginThrottle(req, res, next) {
   if (item.count >= 20) return res.status(429).json({ error: 'Too many login attempts. Try again in 10 minutes.' });
   item.count++; loginAttempts.set(key, item); next();
 }
-const auth = (req,res,next) => req.session.user ? next() : res.status(401).json({error:'Authentication required'});
-const admin = (req,res,next) => req.session.user?.role === 'admin' ? next() : res.status(403).json({error:'Administrator access required'});
 const audit = (userId, action, details={}) => pool.query('INSERT INTO audit_logs(user_id,action,details) VALUES($1,$2,$3)',[userId,action,details]);
 const validHttpUrl = value => { try { const u = new URL(value); return ['http:','https:'].includes(u.protocol); } catch { return false; } };
 const safeColor = value => /^#[0-9a-f]{6}$/i.test(String(value||'')) ? String(value) : '#6c8cff';
